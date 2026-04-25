@@ -82,7 +82,7 @@ Output: Same as simulate with peec_enriched: true
 **Prerequisites:** Python 3.11+, an Anthropic API key, [Claude Desktop](https://claude.ai/download)
 
 ```bash
-git clone https://github.com/numiapp/numi-mcp
+git clone https://github.com/Ikarus0013/numi-mcp
 cd numi-mcp
 pip install -r requirements.txt
 cp .env.example .env
