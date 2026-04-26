@@ -10,13 +10,14 @@ Connect [PEEC AI MCP](https://docs.peec.ai/mcp/introduction) alongside Numi MCP 
 
 ## How it works
 
-1. Claude writes (or receives) GTM content.
-2. Claude calls `numi:build_icp` to define the target persona.
-3. Claude calls `numi:simulate` — 7 synthetic buyer agents (contextual variants of your ICP) independently vote yes/maybe/no. Their aggregate becomes a **Probability of Action** score with a confidence interval.
-4. (Optional) Claude calls PEEC AI MCP to get brand visibility data, then calls `numi:simulate_with_peec` — same simulation, but each agent is told what they've seen about your brand in AI search before they read your content.
-5. If PoA < 70%, Claude revises. If PoA ≥ 70%, it ships.
+1. Claude calls `numi:build_icp` to define the target persona.
+2. (Optional) Claude calls `numi:compare_channels` to decide which format to publish on first — simulates buyer resonance across blog, LinkedIn, Reddit, G2, YouTube, and landing page in parallel, optionally weighted by Peec AI citation signal.
+3. Claude writes (or receives) GTM content for the winning channel.
+4. Claude calls `numi:simulate` — 7 synthetic buyer agents (contextual variants of your ICP) independently vote yes/maybe/no. Their aggregate becomes a **Probability of Action** score with a confidence interval.
+5. (Optional) Claude calls PEEC AI MCP to get brand visibility data, then calls `numi:simulate_with_peec` — same simulation, but each agent is told what they've seen about your brand in AI search before they read your content.
+6. If PoA < 70%, Claude revises. If PoA ≥ 70%, it ships.
 
-The PEEC integration captures a real effect: buyers don't evaluate your outreach in a vacuum. Their prior from AI search shapes how they read your message.
+The PEEC integration captures a real effect: buyers don't evaluate your outreach in a vacuum. Their prior from AI search shapes how they read your message. And `compare_channels` closes the loop: Peec tells you which formats AI cites — Numi tells you which formats your buyers respond to.
 
 ---
 
@@ -73,6 +74,47 @@ Same as `simulate`, enriched with PEEC AI brand visibility context.
 Input:  content, icp, peec_context (from PEEC AI MCP), channel, n_agents
 Output: Same as simulate with peec_enriched: true
         Each agent's decision reflects what they've seen about your brand in AI search
+```
+
+### `compare_channels`
+Rank content channels by buyer resonance + AI citation signal for a given content angle.
+
+Runs simulations in parallel — one per channel — and combines PoA scores with optional Peec domain citation data. Use this to decide which format to publish first before you write the full piece.
+
+```
+Input:  content_angle — plain-language description of the content topic
+        icp           — ICPProfile from build_icp
+        channels      — (optional) list of channels to test; defaults to:
+                        ["blog_post", "linkedin_post", "reddit_thread",
+                         "landing_page", "g2_review", "youtube_video"]
+        peec_citation_data — (optional) dict of domain → citation rate from Peec MCP's
+                             get_domain_report; e.g. {"reddit.com": 0.72, "linkedin.com": 0.28}
+        n_agents      — buyers per channel (default 5)
+
+Output: ranked_channels — sorted list with:
+          channel, poa_score, poa_label, citation_signal (if Peec data provided),
+          combined_rank, top_objection, recommendation
+        summary       — 2-sentence strategic overview
+        peec_enriched — true if citation data influenced ranking
+```
+
+Ranking logic:
+- **With Peec data:** `combined_score = 60% PoA + 40% citation signal`
+- **Without Peec data:** ranked purely by PoA
+
+**Example prompt (copy-paste into Claude with both MCPs connected):**
+
+```
+First, get my domain report from Peec AI for numigtm.com — I want the citation rates per domain.
+
+Then use Numi to compare channels for this content angle:
+  "Why cold email response rates drop when buyers have already googled you"
+
+ICP: VP of Marketing at a 20-100 person B2B SaaS company, under pipeline pressure,
+     skeptical of outreach that feels generic.
+
+Pass the Peec domain citation data to compare_channels so the ranking factors in
+which formats AI engines are actually citing for this topic.
 ```
 
 ---
